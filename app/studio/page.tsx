@@ -39,7 +39,14 @@ export default function Studio() {
       if (error) return setMsg('فشل رفع الموديل.');
       model_url = db!.storage.from('models').getPublicUrl(path).data.publicUrl;
     }
-    const { error } = await db!.from('products').insert({ name: f.get('name'), price: Number(f.get('price')), category: f.get('category'), color: f.get('color'), model_url });
+    const photo = f.get('photo') as File; let image_url = null;
+    if (photo.size) {
+      const path = `photo-${crypto.randomUUID()}`;
+      const { error } = await db!.storage.from('models').upload(path, photo, { contentType: photo.type });
+      if (error) return setMsg('فشل رفع الصورة.');
+      image_url = db!.storage.from('models').getPublicUrl(path).data.publicUrl;
+    }
+    const { error } = await db!.from('products').insert({ image_url, name: f.get('name'), price: Number(f.get('price')), category: f.get('category'), color: f.get('color'), model_url });
     setMsg(error ? 'تعذّر الحفظ.' : 'تمت الإضافة.'); load();
   }
   return (
@@ -58,6 +65,7 @@ export default function Studio() {
           <input name="price" type="number" min="0" required className="field" placeholder="السعر" />
           <input name="category" required className="field" placeholder="التصنيف" />
           <label className="block">اللون <input name="color" type="color" /></label>
+          <label className="block">صورة القطعة <input name="photo" type="file" accept="image/png,image/jpeg,image/webp" /></label>
           <label className="block">موديل GLB <input name="model" type="file" accept=".glb" /></label>
           <button className="btn">إضافة</button>
         </form>

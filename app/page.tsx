@@ -1,8 +1,11 @@
 'use client';
 import dynamic from 'next/dynamic';
+import Perks from '@/components/Perks';
+import Ring, { Garment } from '@/components/Ring';
 import { useEffect, useState } from 'react';
 import { db, demo, money, Product } from '@/lib/db';
-const Stage = dynamic(() => import('@/components/Stage'), { ssr: false, loading: () => <p className="p-10 text-center">جارٍ تجهيز العرض…</p> });
+
+const Showroom = dynamic(() => import('@/components/Showroom'), { ssr: false, loading: () => <p className="p-10 text-center">جارٍ تجهيز الصالة…</p> });
 
 export default function Home() {
   const [items, setItems] = useState(demo);
@@ -23,19 +26,24 @@ export default function Home() {
   return (
     <main>
       <header className="flex justify-between p-5"><b className="text-xl flex items-center gap-2">{shop.logo_url && <img src={shop.logo_url} alt="" className="h-14 w-14 rounded-xl" />}{shop.name}</b><button onClick={() => setOpen(true)}>السلة ({cart.length.toLocaleString('ar-SA')})</button></header>
-      <section className="grid md:grid-cols-2 items-center min-h-[85svh] px-6">
-        <div><h1 className="text-5xl font-bold leading-snug">نيو مودل<br />أناقة الرجل</h1><p className="my-5">للملابس الرجالية الراقية.</p><a href="#shop" className="btn">تصفّح المجموعة</a></div>
-        <div className="h-[60svh]"><Stage url={items[0]?.model_url} color={items[0]?.color} /></div>
+      <section className="relative h-[85svh] bg-[#e8e2da]">
+        <Showroom items={items} />
+        <div className="pointer-events-none absolute inset-x-0 top-3 text-center"><h2 className="text-3xl font-bold">{shop.name}</h2><p className="text-[#7a6136]">للملابس الرجالية الراقية</p></div>
+        <a href="#shop" className="btn absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap">تصفّح المجموعة</a>
       </section>
-      <section className="rise grid md:grid-cols-3 gap-4 p-6 text-center">
-        {['خامات منتقاة', 'تأكيد الطلب عبر واتساب', 'خدمة بالعربية'].map(t => <div key={t} className="border border-[#C5A46D] rounded-2xl p-6">{t}</div>)}
+      <Perks />
+      <section className="hero px-4 py-10 flex flex-col items-center gap-4 text-center">
+        <img src="/logo.png" alt="" className="enter w-44 rounded-full" style={{ maskImage: 'radial-gradient(circle,#000 62%,transparent 72%)' }} />
+        <h1 className="enter text-3xl font-bold">أناقة الرجل، بتفاصيلها</h1>
+        <Ring items={items} currency={shop.currency} onAdd={p => { setCart(c => [...c, p]); setOpen(true); }} />
+        <a href="#shop" className="underline text-[#C5A46D]">تصفّح المجموعة</a>
       </section>
       <section id="shop" className="p-6">
         <input className="field mb-6" placeholder="ابحث باسم القطعة أو التصنيف" value={q} onChange={e => setQ(e.target.value)} />
-        <div className="grid md:grid-cols-3 gap-5">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {items.filter(p => (p.name + p.category).includes(q)).map(p => (
             <article key={p.id} className="rise bg-white rounded-3xl p-5">
-              <div className="h-52 rounded-2xl" style={{ background: `linear-gradient(160deg,${p.color},#EAE4DA)` }} />
+              <div className="h-52 rounded-2xl overflow-hidden bg-[#3a3a3a]"><Garment p={p} /></div>
               <h3 className="mt-3 font-bold">{p.name}</h3><p>{money(p.price, shop.currency)}</p>
               <button className="btn mt-3" onClick={() => setCart([...cart, p])}>أضف إلى السلة</button>
             </article>
@@ -50,7 +58,7 @@ export default function Home() {
         {cart.length > 0 && <form action={buy} className="space-y-3"><input name="contact" required className="field" placeholder="رقم الجوال أو البريد (للشراء)" /><button className="btn">تأكيد الطلب</button></form>}
         <p className="mt-3">{note}</p>
       </aside>}
-      <footer className="p-8 text-center">© {shop.name}</footer>
+      <footer className="hero p-8 text-center space-y-3"><img src="/logo.png" alt={shop.name} className="mx-auto h-28 rounded-2xl" /><p>للملابس الرجالية الراقية</p><a href="#shop" className="text-[#C5A46D] underline">المنتجات</a><p className="text-sm">© {shop.name}</p></footer>
     </main>
   );
 }
