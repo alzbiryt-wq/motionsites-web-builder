@@ -10,7 +10,18 @@ export default function Studio() {
   };
   useEffect(() => { if (!db) return; const { data } = db.auth.onAuthStateChange(() => { setTimeout(load); }); return () => data.subscription.unsubscribe(); }, []);
   async function save(f: FormData) {
-    const row: Record<string, string> = { name: String(f.get('name')), currency: String(f.get('currency')) };
+    const row: Record<string, string> = {};
+    for (const k of ['name', 'currency']) { const v = String(f.get(k) ?? '').trim(); if (v) row[k] = v; }
+    for (const [field, column] of [['bg', 'bg_url'], ['video', 'video_url']]) {
+      const file = f.get(field) as File;
+      if (!file.size) { if (f.get(`clear_${field}`)) row[column] = ''; continue; }
+      setMsg('جارٍ الرفع…');
+      const path = `${field}-${crypto.randomUUID()}`;
+      const { error } = await db!.storage.from('models').upload(path, file, { contentType: file.type });
+      if (error) return setMsg('فشل الرفع. تأكد من أن الملف أصغر من 50 ميغابايت.');
+      row[column] = db!.storage.from('models').getPublicUrl(path).data.publicUrl;
+    }
+    if (!Object.keys(row).length && !(f.get('logo') as File).size) return setMsg('لا يوجد تغيير.');
     const logo = f.get('logo') as File;
     if (logo.size) {
       const path = `logo-${crypto.randomUUID()}`;
@@ -54,9 +65,13 @@ export default function Studio() {
       <h1 className="text-2xl font-bold">إدارة المتجر</h1><p>{msg}</p>
       {!owner ? <form action={login} className="space-y-3"><input name="email" type="email" required className="field" placeholder="البريد الإلكتروني" /><button className="btn">أرسل رابط الدخول</button></form> : <>
         <form action={save} className="space-y-3">
-          <input name="name" required className="field" placeholder="اسم المتجر" />
-          <select name="currency" className="field"><option value="SAR">ريال سعودي</option><option value="YER">ريال يمني</option><option value="USD">دولار</option></select>
+          <input name="name" className="field" placeholder="اسم المتجر" />
+          <select name="currency" className="field"><option value="">العملة: دون تغيير</option><option value="SAR">ريال سعودي</option><option value="YER">ريال يمني</option><option value="USD">دولار</option></select>
           <label className="block">الشعار <input name="logo" type="file" accept="image/png,image/jpeg,image/webp" /></label>
+          <label className="block">خلفية الصالة (صورة) <input name="bg" type="file" accept="image/*" /></label>
+          <label className="block"><input name="clear_bg" type="checkbox" /> إزالة الخلفية</label>
+          <label className="block">فيديو الواجهة <input name="video" type="file" accept="video/mp4,video/webm" /></label>
+          <label className="block"><input name="clear_video" type="checkbox" /> إزالة الفيديو</label>
           <button className="btn">حفظ الإعدادات</button>
         </form>
         <form action={addOwner} className="space-y-3"><input name="email" type="email" required className="field" placeholder="بريد مالك إضافي" /><button className="btn">إضافة مالك</button></form>

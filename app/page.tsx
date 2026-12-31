@@ -12,7 +12,7 @@ export default function Home() {
   const [cart, setCart] = useState<Product[]>([]);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
-  const [shop, setShop] = useState({ name: 'نيو مودل', logo_url: '/logo.png', currency: 'SAR' });
+  const [shop, setShop] = useState({ name: 'نيو مودل', logo_url: '/logo.png', bg_url: '', video_url: '', currency: 'SAR' });
   const [note, setNote] = useState('');
   useEffect(() => { db?.from('settings').select('*').single().then(({ data }) => { if (data) setShop(data); }); }, []);
   async function buy(f: FormData) {
@@ -27,7 +27,9 @@ export default function Home() {
     <main>
       <header className="flex justify-between p-5"><b className="text-xl flex items-center gap-2">{shop.logo_url && <img src={shop.logo_url} alt="" className="h-14 w-14 rounded-xl" />}{shop.name}</b><button onClick={() => setOpen(true)}>السلة ({cart.length.toLocaleString('ar-SA')})</button></header>
       <section className="relative h-[85svh] bg-[#e8e2da]">
-        <Showroom items={items} />
+        {shop.video_url
+          ? <video src={shop.video_url} autoPlay muted loop playsInline className="h-full w-full object-cover" />
+          : <div className="h-full bg-cover bg-center" style={shop.bg_url ? { backgroundImage: `url("${shop.bg_url}")` } : undefined}><Showroom items={items} bare={!!shop.bg_url} /></div>}
         <div className="pointer-events-none absolute inset-x-0 top-3 text-center"><h2 className="text-3xl font-bold">{shop.name}</h2><p className="text-[#7a6136]">للملابس الرجالية الراقية</p></div>
         <a href="#shop" className="btn absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap">تصفّح المجموعة</a>
       </section>

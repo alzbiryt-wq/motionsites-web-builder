@@ -1,7 +1,7 @@
 'use client';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { ContactShadows } from '@react-three/drei';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ContactShadows, useGLTF } from '@react-three/drei';
+import { Component, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { Product } from '@/lib/db';
 
@@ -49,6 +49,8 @@ function Garment({ p, x, phase }: { p: Product; x: number; phase: number }) {
     pos.needsUpdate = true;
     m.position.y = 0.25 + Math.sin(t * 0.9) * 0.08;
     m.rotation.y = Math.sin(t * 0.45) * 0.35;
+    const img = photo?.image as HTMLImageElement | undefined;
+    if (img) m.scale.x = Math.min(1.3, (img.width / img.height) / (1.45 / 2.2));
   });
   return (
     <mesh ref={mesh} position={[x, 0.25, 0]}>
@@ -56,6 +58,25 @@ function Garment({ p, x, phase }: { p: Product; x: number; phase: number }) {
       <meshBasicMaterial map={photo ?? fallback} transparent alphaTest={0.05} side={THREE.DoubleSide} />
     </mesh>
   );
+}
+
+class Safe extends Component<{ children: React.ReactNode }, { bad: boolean }> {
+  state = { bad: false };
+  static getDerivedStateFromError() { return { bad: true }; }
+  render() { return this.state.bad ? null : this.props.children; }
+}
+function Model({ url, x }: { url: string; x: number }) {
+  const { scene } = useGLTF(url);
+  const fit = useMemo(() => {
+    const object = scene.clone(true);
+    const box = new THREE.Box3().setFromObject(object);
+    const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+    object.position.sub(c);
+    return { object, scale: 2.3 / Math.max(size.y, size.x, 0.001) };
+  }, [scene]);
+  const g = useRef<THREE.Group>(null);
+  useFrame((_, d) => { if (g.current) g.current.rotation.y += d * 0.35; });
+  return <group ref={g} position={[x, -0.05, 0]} scale={fit.scale}><primitive object={fit.object} /></group>;
 }
 
 function Silk({ i }: { i: number }) {
@@ -78,7 +99,7 @@ function Silk({ i }: { i: number }) {
   );
 }
 
-function Scene({ items }: { items: Product[] }) {
+function Scene({ items, bare }: { items: Product[]; bare: boolean }) {
   const wall = useMemo(marble, []);
   useFrame(({ camera, pointer, size }) => {
     const narrow = size.width < 600;
@@ -91,23 +112,30 @@ function Scene({ items }: { items: Product[] }) {
   return (
     <>
       <ambientLight intensity={1.1} /><spotLight position={[0, 5, 3]} intensity={60} angle={0.6} penumbra={1} color="#ffe6bd" />
+      {!bare && <>
       <mesh position={[0, 1, 2]}><cylinderGeometry args={[5, 5, 7, 64, 1, true, Math.PI * 0.65, Math.PI * 0.7]} /><meshBasicMaterial map={wall} side={THREE.BackSide} /></mesh>
       {[-1.9, 1.9].map(x => <mesh key={x} position={[x, 0.9, -2.5]}><boxGeometry args={[0.07, 4.6, 0.05]} /><meshBasicMaterial color="#ffd48a" /></mesh>)}
       <mesh position={[0, 2.35, -1]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[1.5, 0.04, 8, 96]} /><meshBasicMaterial color="#fff1cf" /></mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.56, 0]}><circleGeometry args={[7, 64]} /><meshStandardMaterial color="#cfc6b9" roughness={0.2} /></mesh>
       <mesh position={[0, -1.47, 0]}><cylinderGeometry args={[1.95, 2, 0.1, 96]} /><meshStandardMaterial color="#c5a46d" metalness={0.5} roughness={0.3} /></mesh>
       <mesh position={[0, -1.33, 0]}><cylinderGeometry args={[1.6, 1.65, 0.18, 96]} /><meshStandardMaterial map={wall} roughness={0.25} /></mesh>
-      {items.slice(0, 2).map((p, i, a) => <Garment key={p.id} p={p} x={a.length < 2 ? 0 : i ? -0.75 : 0.75} phase={i * 2.3} />)}
+      </>}
+      {[...items].sort((a, b) => Number(!!(b.model_url || b.image_url)) - Number(!!(a.model_url || a.image_url))).slice(0, 2).map((p, i, all) => {
+        const x = all.length < 2 ? 0 : i ? -0.75 : 0.75;
+        return p.model_url
+          ? <Safe key={p.id}><Suspense fallback={null}><Model url={p.model_url} x={x} /></Suspense></Safe>
+          : <Garment key={p.id} p={p} x={x} phase={i * 2.3} />;
+      })}
       {Array.from({ length: 9 }, (_, i) => <Silk key={i} i={i} />)}
       <ContactShadows position={[0, -1.23, 0]} opacity={0.5} blur={2.4} scale={4} />
     </>
   );
 }
 
-export default function Showroom({ items }: { items: Product[] }) {
+export default function Showroom({ items, bare = false }: { items: Product[]; bare?: boolean }) {
   return (
     <Canvas dpr={[1, 1.5]} camera={{ position: [0, 0.3, 6], fov: 45 }} style={{ touchAction: 'pan-y' }} fallback={<p>العرض ثلاثي الأبعاد غير متاح على جهازك.</p>}>
-      <Scene items={items} />
+      <Scene items={items} bare={bare} />
     </Canvas>
   );
 }
